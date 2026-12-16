@@ -1,7 +1,7 @@
 import type { ScanResult, TrustReport } from "../parsers/schema.js";
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -10,7 +10,7 @@ const PKG_VERSION = (() => {
   try {
     return JSON.parse(readFileSync(pkgPath, 'utf-8')).version as string;
   } catch {
-    return '1.3.0';
+    return '1.4.1';
   }
 })();
 
@@ -60,6 +60,9 @@ interface SarifLocation {
     artifactLocation: {
       uri: string;
     };
+    region: {
+      startLine: number;
+    };
   };
 }
 
@@ -74,14 +77,69 @@ const RULE_ZOMBIE = "dep-oracle/zombie-dependency";
 const RULE_TYPOSQUAT = "dep-oracle/typosquat-risk";
 
 // ---------------------------------------------------------------------------
+// Location helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Turn a manifest path into a SARIF artifact URI. A path under `baseDir`
+ * becomes a relative, "/"-separated path (what GitHub code scanning
+ * recommends); any other absolute path becomes a `file://` URI.
+ */
+export function toArtifactUri(manifest: string, baseDir: string = process.cwd()): string {
+  if (!isAbsolute(manifest)) return manifest.split(sep).join("/");
+  const rel = relative(baseDir, manifest);
+  if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    return pathToFileURL(manifest).href;
+  }
+  return rel.split(sep).join("/");
+}
+
+function readManifestLines(manifest: string): string[] {
+  try {
+    return readFileSync(manifest, "utf-8").split(/\r?\n/);
+  } catch {
+    return [];
+  }
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * 1-based line of a package in its manifest: a `"name":` key in JSON
+ * manifests, a line starting with the name otherwise (requirements.txt,
+ * pyproject.toml). Falls back to line 1 when the name is not found.
+ */
+function findPackageLine(lines: string[], packageName: string, manifest: string): number {
+  const name = escapeRegExp(packageName);
+  const pattern = manifest.endsWith(".json")
+    ? new RegExp(`"${name}"\\s*:`)
+    : new RegExp(`^\\s*["']?${name}(?=[\\s\\[<>=!~;,"']|$)`, "i");
+  const index = lines.findIndex((line) => pattern.test(line));
+  return index === -1 ? 1 : index + 1;
+}
+
+// ---------------------------------------------------------------------------
 // SarifReporter
 // ---------------------------------------------------------------------------
+
+export interface SarifReporterOptions {
+  /** Directory that result locations are relative to (default: the current working directory). */
+  baseDir?: string;
+}
 
 /**
  * Generate a SARIF 2.1.0 JSON log suitable for upload to GitHub's
  * Code Scanning / Security tab via `github/codeql-action/upload-sarif`.
  */
 export class SarifReporter {
+  private readonly baseDir: string;
+
+  constructor(options: SarifReporterOptions = {}) {
+    this.baseDir = options.baseDir ?? process.cwd();
+  }
+
   report(result: ScanResult): string {
     const rules = this.buildRules();
     const results = this.buildResults(result);
@@ -150,30 +208,34 @@ export class SarifReporter {
   private buildResults(result: ScanResult): SarifResult[] {
     const reports = result.reports ?? [];
     const manifest = result.tree?.manifest ?? "package.json";
+    const uri = toArtifactUri(manifest, this.baseDir);
+    const manifestLines = readManifestLines(manifest);
     const sarifResults: SarifResult[] = [];
 
     for (const report of reports) {
+      const location = this.manifestLocation(uri, findPackageLine(manifestLines, report.package, manifest));
+
       // Low trust score results
       const score = report.trustScore ?? 100;
       if (score < 80) {
-        sarifResults.push(this.buildLowTrustResult(report, manifest));
+        sarifResults.push(this.buildLowTrustResult(report, location));
       }
 
       // Zombie results
       if (report.isZombie) {
-        sarifResults.push(this.buildZombieResult(report, manifest));
+        sarifResults.push(this.buildZombieResult(report, location));
       }
 
       // Typosquat results
       if ((report.typosquatRisk ?? 0) > 0.5) {
-        sarifResults.push(this.buildTyposquatResult(report, manifest));
+        sarifResults.push(this.buildTyposquatResult(report, location));
       }
     }
 
     return sarifResults;
   }
 
-  private buildLowTrustResult(report: TrustReport, manifest: string): SarifResult {
+  private buildLowTrustResult(report: TrustReport, location: SarifLocation): SarifResult {
     const score = report.trustScore ?? 0;
     const level: SarifLevel = score < 50 ? "error" : "warning";
 
@@ -183,7 +245,7 @@ export class SarifReporter {
       message: {
         text: `Package "${report.package}@${report.version}" has a trust score of ${score}/100.${this.alternativesHint(report)}`,
       },
-      locations: [this.manifestLocation(manifest)],
+      locations: [location],
       properties: {
         package: report.package,
         version: report.version,
@@ -193,14 +255,14 @@ export class SarifReporter {
     };
   }
 
-  private buildZombieResult(report: TrustReport, manifest: string): SarifResult {
+  private buildZombieResult(report: TrustReport, location: SarifLocation): SarifResult {
     return {
       ruleId: RULE_ZOMBIE,
       level: "warning",
       message: {
         text: `Package "${report.package}@${report.version}" appears to be abandoned (zombie dependency).${this.alternativesHint(report)}`,
       },
-      locations: [this.manifestLocation(manifest)],
+      locations: [location],
       properties: {
         package: report.package,
         version: report.version,
@@ -208,7 +270,7 @@ export class SarifReporter {
     };
   }
 
-  private buildTyposquatResult(report: TrustReport, manifest: string): SarifResult {
+  private buildTyposquatResult(report: TrustReport, location: SarifLocation): SarifResult {
     const pct = Math.round((report.typosquatRisk ?? 0) * 100);
     return {
       ruleId: RULE_TYPOSQUAT,
@@ -216,7 +278,7 @@ export class SarifReporter {
       message: {
         text: `Package "${report.package}" has a ${pct}% probability of being a typosquat.`,
       },
-      locations: [this.manifestLocation(manifest)],
+      locations: [location],
       properties: {
         package: report.package,
         version: report.version,
@@ -229,11 +291,14 @@ export class SarifReporter {
   // Helpers
   // -------------------------------------------------------------------------
 
-  private manifestLocation(manifest: string): SarifLocation {
+  private manifestLocation(uri: string, startLine: number): SarifLocation {
     return {
       physicalLocation: {
         artifactLocation: {
-          uri: manifest,
+          uri,
+        },
+        region: {
+          startLine,
         },
       },
     };

@@ -69,7 +69,7 @@ dep-oracle check express
 | **Göç Danışmanı** | 158 paket eşleşmesi ve 223 daha güvenli alternatif önerisi |
 | **Çevrimdışı Mod** | İnternet olmadan önbellekten çalışır (`--offline`) |
 | **MCP Sunucusu** | Claude Code ile doğal dilde bağımlılık sorgulama |
-| **Çoklu Format** | Terminal (renkli tablo) ve JSON çıktısı. HTML ve SARIF bu sürümde yok |
+| **Çoklu Format** | Terminal (renkli tablo), JSON, tek dosyalık HTML rapor ve GitHub code scanning için SARIF 2.1.0 |
 | **GitHub Action** | CI/CD pipeline'ında otomatik güven kontrolü |
 
 ## Kullanım
@@ -80,8 +80,8 @@ dep-oracle scan
 
 # Farklı formatlarda çıktı al
 dep-oracle scan --format json
-dep-oracle scan --format html    # bu sürümde yok (tabloyu basar)
-dep-oracle scan --format sarif   # bu sürümde yok (tabloyu basar)
+dep-oracle scan --format html -o rapor.html
+dep-oracle scan --format sarif -o dep-oracle.sarif
 
 # Tek bir paketi kontrol et
 dep-oracle check lodash
@@ -99,6 +99,18 @@ dep-oracle scan --ignore deprecated-but-needed,legacy-pkg   # bu sürümde yok; 
 # Ayrıntılı loglama
 dep-oracle scan --verbose
 ```
+
+### Çıkış kodları (`scan`)
+
+| Kod | Anlamı |
+|-----|--------|
+| `0` | Taranan bütün bağımlılıklar eşiği geçiyor |
+| `1` | Skoru 30'un ya da `--min-score` değerinin altında kalan bağımlılık var |
+| `2` | Zombi bağımlılık bulundu |
+| `3` | Olası typosquat bulundu |
+| `4` | Hata: desteklenen manifest yok, tarama başarısız ya da `--format` değeri bilinmiyor |
+
+Birden fazlası geçerliyse önce 30 altı skor, sonra typosquat, sonra zombi, sonra `--min-score` sayılır. 1.4.1'den beri bilinmeyen bir `--format` değeri taramayı ağa çıkmadan `4` koduyla durdurur; önceki sürümler tabloyu basıyordu.
 
 ## Çıktı Örneği
 
@@ -274,6 +286,10 @@ Ayarladıktan sonra Claude Code içinde doğrudan sorabilirsiniz:
 name: Bağımlılık Güven Kontrolü
 on: [pull_request]
 
+permissions:
+  contents: read
+  security-events: write
+
 jobs:
   dep-oracle:
     runs-on: ubuntu-latest
@@ -283,16 +299,23 @@ jobs:
         with:
           node-version: '20'
       - name: dep-oracle Tarama
-        # --format sarif bu sürümde yok (tabloyu basar)
-        run: npx dep-oracle scan --format sarif --min-score 60
+        run: npx dep-oracle scan --format sarif -o dep-oracle.sarif --min-score 60
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Sonuçları code scanning'e yükle
+        # Tarama riskli bağımlılık yüzünden başarısız olsa da yükle
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: dep-oracle.sarif
 ```
 
 Bu konfigürasyonla:
 - Her PR'da otomatik bağımlılık taraması yapılır
-- Güven skoru 60'ın altındaki paketler için uyarı verilir
-- SARIF çıktısı bu sürümde üretilmez (`--format sarif` tabloyu basar), bu yüzden GitHub Security sekmesinde sonuç görünmez
+- Güven skoru 60'ın altında paket varsa tarama adımı işi başarısız sayar
+- Yükleme adımı yine de çalışır, bulgular deponun Security sekmesinde görünür
+- SARIF seviyeleri `--min-score`'a bağlı değildir: güven skoru 80'in altı uyarı, 50'nin altı hata; zombi bağımlılık uyarı, olası typosquat hata olarak yazılır
+- Her bulgu paketin manifestteki satırını, taramanın çalıştığı klasöre göre göreli yolla gösterir
 
 ## Konfigürasyon
 
@@ -320,7 +343,7 @@ Ya da `package.json` içinde tanımlayabilirsiniz:
 |---------|-----------|----------|
 | `threshold` | - | Bu sürümde konfigürasyon anahtarı değil. Komut satırında `--min-score <n>` kullanın (varsayılan `50`). Altındaki paketler uyarı verir ve sıfır olmayan çıkış kodu döndürür |
 | `ignore` | `[]` | Tarama dışında tutulacak paket listesi |
-| `format` | - | Bu sürümde konfigürasyon anahtarı değil. Komut satırında `--format json` ya da `--json` kullanın |
+| `format` | - | Bu sürümde konfigürasyon anahtarı değil. Komut satırında `--format <table\|json\|html\|sarif>` ya da `--json` kullanın |
 | `offline` | `false` | Bu sürümde konfigürasyon dosyasından okunmaz (komut satırındaki değer geçerli olur). `--offline` kullanın |
 | `githubToken` | `null` | GitHub API rate limit'i artırmak için token (5000/saat vs 60/saat). `"$GITHUB_TOKEN"` gibi `$AD` ya da `${AD}` biçiminde yazılan değer o ortam değişkeninden okunur. Tanımlı değilse ya da değişken boşsa ortamdaki `GITHUB_TOKEN` ya da `DEP_ORACLE_GITHUB_TOKEN` kullanılır |
 | `cacheTtl` | `86400` | Kabul edilir ama bu sürümde kullanılmaz; önbellek 24 saat sonra geçersiz olur |
@@ -374,7 +397,7 @@ console.log(result.isZombie);   // false
 Test dosyaları ve test sayıları:
 
 ```
-12 test dosyası | 157 test | %100 başarılı
+13 test dosyası | 166 test | %100 başarılı
 
   trust-score.test.ts     34 test   Puanlama motoru, metrikler, kenar durumlar
   zombie-detector.test.ts 10 test   Zombi tespit mantığı
@@ -387,6 +410,7 @@ Test dosyaları ve test sayıları:
   rate-limiter.test.ts    6 test    Rate limiter
   schema.test.ts          8 test    Zod şema doğrulama
   config.test.ts          9 test    Ayar yükleme, $AD token başvurusu
+  scan-format.test.ts     9 test    HTML ve SARIF çıktısı, --format denetimi
   weights-single-source.test.ts 4 test   CLI ve motor aynı varsayılan ağırlıkla
 ```
 

@@ -5,10 +5,16 @@
 ### Fixed
 - **One set of default weights everywhere.** The CLI commands `scan`, `check`, `compare` and `fix` now start from the same default weights as the MCP server, the programmatic API, the `badge` command and the GitHub Action (Security 25%, Maintainer 25%, Activity 20%, Popularity 15%, Funding 10%, License 5%). Before this, the CLI started from Security 30%, Maintainer 20%, Activity 15%, Popularity 15%, Funding 10%, License 10%, so the same package could score a few points apart on the two paths.
 - **`"githubToken": "$GITHUB_TOKEN"` now works.** A `githubToken` value written as `$NAME` or `${NAME}`, as in `.dep-oraclerc.example`, is read from that environment variable. Before this, the text itself was sent to GitHub as the token and the environment variable was not used. If the variable is not set or is empty, dep-oracle falls back to `GITHUB_TOKEN`, then `DEP_ORACLE_GITHUB_TOKEN`, as before. Any other value is used as written.
+- **`--format html` and `--format sarif` now work.** `dep-oracle scan` printed the table for both. It now writes a self-contained HTML report or a SARIF 2.1.0 log for GitHub code scanning. Each SARIF finding points at the line of the package in its manifest, as a path relative to the directory the scan runs from (`package.json`, `packages/app/package.json`) instead of an absolute path.
+- A project with no dependencies to scan now gets an empty but valid JSON, HTML or SARIF document instead of a plain-text message.
+
+### Changed
+- **An unknown `--format` value is now an error (behavior change).** `dep-oracle scan --format xml` used to print the table. It now stops before any network request, lists the supported formats and exits with code `4`. Format names are no longer case-sensitive, so `--format SARIF` works.
 
 ### Upgrade notes
 - No `weights` key in `.dep-oraclerc.json`: CLI scores may move by a few points. Nothing to change.
 - Only some `weights` keys set: the keys you left out now take the new defaults, so the six weights may no longer add up to 1.0. dep-oracle then stops with `Trust score weights must sum to 1.0, got <total>`. Set all six keys, or adjust the ones you set, so they add up to 1.0 again.
+- Scripts that pass an unsupported `--format` value now fail with exit code `4`. Use `table`, `json`, `html` or `sarif`.
 
 ## [1.4.0] - 2026-03-14
 

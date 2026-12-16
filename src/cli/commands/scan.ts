@@ -29,6 +29,8 @@ import { BlastRadiusCalculator } from '../../analyzers/blast-radius.js';
 import { TyposquatDetector } from '../../analyzers/typosquat.js';
 import { TrendPredictor } from '../../analyzers/trend-predictor.js';
 import { MigrationAdvisor } from '../../analyzers/migration-advisor.js';
+import { HtmlReporter } from '../../reporters/html.js';
+import { SarifReporter } from '../../reporters/sarif.js';
 import type {
   DependencyTree,
   DependencyNode,
@@ -48,6 +50,21 @@ const EXIT_TYPOSQUAT = 3;
 const EXIT_ERROR = 4;
 
 // ---------------------------------------------------------------------------
+// Output formats
+// ---------------------------------------------------------------------------
+
+/** Output formats accepted by `scan --format`. */
+export const SCAN_FORMATS = ['table', 'json', 'html', 'sarif'] as const;
+
+export type ScanFormat = (typeof SCAN_FORMATS)[number];
+
+/** Return the matching output format (case-insensitive), or `undefined` if unknown. */
+export function parseScanFormat(value: string): ScanFormat | undefined {
+  const normalized = value.toLowerCase();
+  return SCAN_FORMATS.find((format) => format === normalized);
+}
+
+// ---------------------------------------------------------------------------
 // Command factory
 // ---------------------------------------------------------------------------
 
@@ -55,7 +72,7 @@ export function createScanCommand(): Command {
   return new Command('scan')
     .description('Scan project dependencies for trust scores and risks')
     .option('-d, --dir <path>', 'Project directory to scan', '.')
-    .option('-f, --format <format>', 'Output format: table, json, html, sarif', 'table')
+    .option('-f, --format <format>', `Output format: ${SCAN_FORMATS.join(', ')}`, 'table')
     .option('-o, --output <file>', 'Write output to file')
     .option('--offline', 'Use cached data only, no network requests')
     .option('--min-score <n>', 'Minimum trust score threshold', '50')
@@ -72,7 +89,7 @@ export function createScanCommand(): Command {
 // Scan implementation
 // ---------------------------------------------------------------------------
 
-interface ScanOptions {
+export interface ScanOptions {
   dir: string;
   format: string;
   output?: string;
@@ -82,12 +99,18 @@ interface ScanOptions {
   json?: boolean;
 }
 
-async function runScan(opts: ScanOptions): Promise<number> {
+export async function runScan(opts: ScanOptions): Promise<number> {
   const spinner = ora({ text: 'Loading configuration...', isSilent: !!opts.json });
 
   try {
-    // --json overrides --format
-    const format = opts.json ? 'json' : opts.format;
+    // --json overrides --format; an unknown format fails before any network request
+    const format = opts.json ? 'json' : parseScanFormat(opts.format);
+    if (!format) {
+      console.error(
+        chalk.red(`Error: Unknown output format "${opts.format}". Use one of: ${SCAN_FORMATS.join(', ')}.`),
+      );
+      return EXIT_ERROR;
+    }
     const projectDir = resolve(opts.dir);
     const minScore = parseInt(opts.minScore, 10) || 50;
 
@@ -117,7 +140,19 @@ async function runScan(opts: ScanOptions): Promise<number> {
     );
 
     if (nodesToScan.length === 0) {
-      console.log(chalk.yellow('No dependencies to scan (all ignored or none found).'));
+      if (format === 'table') {
+        console.log(chalk.yellow('No dependencies to scan (all ignored or none found).'));
+      } else {
+        // Machine-readable formats still get a valid (empty) document
+        const emptyScore = calculateOverallScore([]);
+        const emptyResult: ScanResult = {
+          tree,
+          reports: [],
+          overallScore: emptyScore,
+          summary: buildSummary([], emptyScore, minScore),
+        };
+        await emitOutput(formatOutput(emptyResult, format, minScore), opts.output);
+      }
       return EXIT_OK;
     }
 
@@ -182,14 +217,7 @@ async function runScan(opts: ScanOptions): Promise<number> {
     };
 
     // 6. Output
-    const output = formatOutput(scanResult, format, minScore);
-
-    if (opts.output) {
-      await writeFile(opts.output, output, 'utf-8');
-      console.log(chalk.green(`Report written to ${opts.output}`));
-    } else {
-      console.log(output);
-    }
+    await emitOutput(formatOutput(scanResult, format, minScore), opts.output);
 
     // 7. Determine exit code
     cache.close();
@@ -370,17 +398,31 @@ function buildSummary(
 // Output formatting
 // ---------------------------------------------------------------------------
 
-function formatOutput(
+export function formatOutput(
   result: ScanResult,
-  format: string,
+  format: ScanFormat,
   minScore: number,
 ): string {
   switch (format) {
     case 'json':
       return formatJson(result);
+    case 'html':
+      return new HtmlReporter().report(result);
+    case 'sarif':
+      return new SarifReporter().report(result);
     case 'table':
     default:
       return formatTable(result, minScore);
+  }
+}
+
+/** Write the report to `file` when given, otherwise print it to stdout. */
+async function emitOutput(output: string, file?: string): Promise<void> {
+  if (file) {
+    await writeFile(file, output, 'utf-8');
+    console.log(chalk.green(`Report written to ${file}`));
+  } else {
+    console.log(output);
   }
 }
 

@@ -65,7 +65,7 @@ dep-oracle check express
 | **Migration Advisor** | 158 package mappings with 223 safer alternatives for risky dependencies |
 | **Offline Mode** | Works from cache without internet (`--offline`) |
 | **MCP Server** | Native Claude Code integration: ask about your dependencies in natural language |
-| **Multi-Format Output** | Terminal (colored table) and JSON. HTML and SARIF are not available in this version |
+| **Multi-Format Output** | Terminal (colored table), JSON, a self-contained HTML report and SARIF 2.1.0 for GitHub code scanning |
 | **GitHub Action** | Automate trust checks in your CI/CD pipeline |
 
 ## Usage
@@ -76,8 +76,8 @@ dep-oracle scan
 
 # Scan with specific output format
 dep-oracle scan --format json
-dep-oracle scan --format html    # not available in this version (prints the table)
-dep-oracle scan --format sarif   # not available in this version (prints the table)
+dep-oracle scan --format html -o report.html
+dep-oracle scan --format sarif -o dep-oracle.sarif
 
 # Check a single package
 dep-oracle check lodash
@@ -95,6 +95,18 @@ dep-oracle scan --ignore deprecated-but-needed,legacy-pkg   # not available in t
 # Verbose logging
 dep-oracle scan --verbose
 ```
+
+### Exit codes (`scan`)
+
+| Code | Meaning |
+|------|---------|
+| `0` | Every scanned dependency meets the threshold |
+| `1` | A dependency scores below 30, or below `--min-score` |
+| `2` | A zombie dependency was found |
+| `3` | A possible typosquat was found |
+| `4` | Error: no supported manifest, a failed scan, or an unknown `--format` value |
+
+When several apply, a score below 30 wins, then typosquat, then zombie, then `--min-score`. Since 1.4.1 an unknown `--format` value stops the scan with code `4` before any network request; earlier versions printed the table.
 
 ## Output Example
 
@@ -255,6 +267,10 @@ Then in Claude Code, just ask:
 name: Dependency Trust Check
 on: [pull_request]
 
+permissions:
+  contents: read
+  security-events: write
+
 jobs:
   dep-oracle:
     runs-on: ubuntu-latest
@@ -264,11 +280,18 @@ jobs:
         with:
           node-version: '20'
       - name: Run dep-oracle
-        # --format sarif is not available in this version (prints the table)
-        run: npx dep-oracle scan --format sarif --min-score 60
+        run: npx dep-oracle scan --format sarif -o dep-oracle.sarif --min-score 60
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload results to code scanning
+        # Upload even when the scan step fails because of risky dependencies
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: dep-oracle.sarif
 ```
+
+The scan step still fails the job when a package is below `--min-score`, and the upload step runs anyway, so the findings appear in the repository's Security tab. SARIF levels do not follow `--min-score`: a trust score below 80 is a warning and below 50 an error, a zombie dependency is a warning and a possible typosquat an error. Each finding points at the line of the package in its manifest, as a path relative to the directory the scan runs from.
 
 ## Configuration
 
@@ -296,7 +319,7 @@ Or add to `package.json`:
 |--------|---------|-------------|
 | `threshold` | - | Not a config key in this version. Use `--min-score <n>` on the command line (default `50`). Packages below it trigger warnings and non-zero exit |
 | `ignore` | `[]` | Packages to skip during scanning |
-| `format` | - | Not a config key in this version. Use `--format json` or `--json` on the command line |
+| `format` | - | Not a config key in this version. Use `--format <table\|json\|html\|sarif>` or `--json` on the command line |
 | `offline` | `false` | Not read from the config file in this version (the command line value wins). Use `--offline` |
 | `githubToken` | `null` | GitHub token for higher API rate limits (5000/hr vs 60/hr). A value written as `$NAME` or `${NAME}`, such as `"$GITHUB_TOKEN"`, is read from that environment variable. If not set, or the variable is empty, `GITHUB_TOKEN` or `DEP_ORACLE_GITHUB_TOKEN` from the environment is used |
 | `cacheTtl` | `86400` | Accepted but not used in this version; cached data expires after 24 hours |
@@ -350,7 +373,7 @@ console.log(result.isZombie);   // false
 Test files and test counts:
 
 ```
-12 test files | 157 tests | 100% passing
+13 test files | 166 tests | 100% passing
 
   trust-score.test.ts     34 tests   Scoring engine, metrics, edge cases
   zombie-detector.test.ts 10 tests   Zombie detection logic
@@ -363,6 +386,7 @@ Test files and test counts:
   rate-limiter.test.ts    6 tests    Rate limiter
   schema.test.ts          8 tests    Zod schema validation
   config.test.ts          9 tests    Config loading, $NAME token references
+  scan-format.test.ts     9 tests    HTML and SARIF output, --format checks
   weights-single-source.test.ts 4 tests   Default weights shared by CLI and engine
 ```
 
