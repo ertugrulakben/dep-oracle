@@ -141,7 +141,7 @@ Each package is scored 0-100 based on six weighted metrics:
 | Funding | 10% | GitHub Sponsors, OpenCollective, corporate backing |
 | License | 5% | MIT/Apache = safe, GPL = risk, Unknown = red flag |
 
-These weights apply to the MCP server, the programmatic API, the `badge` command and the GitHub Action. The CLI commands `scan`, `check`, `compare` and `fix` currently start from a different default set (Security 30%, Maintainer 20%, Activity 15%, Popularity 15%, Funding 10%, License 10%), so the same package can score a few points apart on the two paths.
+These weights are the defaults everywhere: the CLI commands, the MCP server, the programmatic API, the `badge` command and the GitHub Action.
 
 **Score Ranges:** 80-100 Safe | 50-79 Warning | 0-49 Critical
 
@@ -298,7 +298,7 @@ Or add to `package.json`:
 | `ignore` | `[]` | Packages to skip during scanning |
 | `format` | - | Not a config key in this version. Use `--format json` or `--json` on the command line |
 | `offline` | `false` | Not read from the config file in this version (the command line value wins). Use `--offline` |
-| `githubToken` | `null` | GitHub token for higher API rate limits (5000/hr vs 60/hr). If not set, `GITHUB_TOKEN` or `DEP_ORACLE_GITHUB_TOKEN` from the environment is used |
+| `githubToken` | `null` | GitHub token for higher API rate limits (5000/hr vs 60/hr). A value written as `$NAME` or `${NAME}`, such as `"$GITHUB_TOKEN"`, is read from that environment variable. If not set, or the variable is empty, `GITHUB_TOKEN` or `DEP_ORACLE_GITHUB_TOKEN` from the environment is used |
 | `cacheTtl` | `86400` | Accepted but not used in this version; cached data expires after 24 hours |
 | `weights` | see above | Per-metric weight overrides (`security`, `maintainer`, `activity`, `popularity`, `funding`, `license`; each 0-1). Read by `scan`, `check`, `compare` and `fix` only |
 | `concurrency` | `6` | Maximum concurrent network requests (1-20). Read by `scan`, `check`, `compare` and `fix` only |
@@ -350,7 +350,7 @@ console.log(result.isZombie);   // false
 Test files and test counts:
 
 ```
-10 test files | 144 tests | 100% passing
+12 test files | 157 tests | 100% passing
 
   trust-score.test.ts     34 tests   Scoring engine, metrics, edge cases
   zombie-detector.test.ts 10 tests   Zombie detection logic
@@ -362,6 +362,8 @@ Test files and test counts:
   logger.test.ts          17 tests   Logger utility
   rate-limiter.test.ts    6 tests    Rate limiter
   schema.test.ts          8 tests    Zod schema validation
+  config.test.ts          9 tests    Config loading, $NAME token references
+  weights-single-source.test.ts 4 tests   Default weights shared by CLI and engine
 ```
 
 ```bash
@@ -371,7 +373,7 @@ npm run lint      # TypeScript type checking
 
 ## Changelog
 
-For v1.3.0 and v1.4.0, see [CHANGELOG.md](CHANGELOG.md).
+For v1.3.0 and later, see [CHANGELOG.md](CHANGELOG.md).
 
 ### v1.2.0 (2026-02-22)
 

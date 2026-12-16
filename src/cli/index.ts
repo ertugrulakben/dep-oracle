@@ -33,7 +33,7 @@ const pkgVersion = (() => {
     const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'));
     return pkg.version as string;
   } catch {
-    return '1.4.0';
+    return '1.4.1';
   }
 })();
 

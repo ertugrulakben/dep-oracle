@@ -145,7 +145,7 @@ Her paket, altı ağırlıklı metriğe göre 0-100 arası puanlanır:
 | Fonlama | %10 | GitHub Sponsors, OpenCollective, kurumsal destek |
 | Lisans | %5 | MIT/Apache = güvenli, GPL = risk, Bilinmeyen = kırmızı bayrak |
 
-Bu ağırlıklar MCP sunucusu, programatik API, `badge` komutu ve GitHub Action için geçerlidir. CLI'daki `scan`, `check`, `compare` ve `fix` komutları şu anda farklı bir varsayılan setle başlar (Güvenlik %30, Maintainer %20, Aktivite %15, Popülarite %15, Fonlama %10, Lisans %10); bu yüzden aynı paket iki yolda birkaç puan farklı çıkabilir.
+Bu ağırlıklar her yerde varsayılandır: CLI komutları, MCP sunucusu, programatik API, `badge` komutu ve GitHub Action.
 
 **Skor Aralıkları:** 80-100 Güvenli | 50-79 Uyarı | 0-49 Kritik
 
@@ -322,7 +322,7 @@ Ya da `package.json` içinde tanımlayabilirsiniz:
 | `ignore` | `[]` | Tarama dışında tutulacak paket listesi |
 | `format` | - | Bu sürümde konfigürasyon anahtarı değil. Komut satırında `--format json` ya da `--json` kullanın |
 | `offline` | `false` | Bu sürümde konfigürasyon dosyasından okunmaz (komut satırındaki değer geçerli olur). `--offline` kullanın |
-| `githubToken` | `null` | GitHub API rate limit'i artırmak için token (5000/saat vs 60/saat). Tanımlı değilse ortamdaki `GITHUB_TOKEN` ya da `DEP_ORACLE_GITHUB_TOKEN` kullanılır |
+| `githubToken` | `null` | GitHub API rate limit'i artırmak için token (5000/saat vs 60/saat). `"$GITHUB_TOKEN"` gibi `$AD` ya da `${AD}` biçiminde yazılan değer o ortam değişkeninden okunur. Tanımlı değilse ya da değişken boşsa ortamdaki `GITHUB_TOKEN` ya da `DEP_ORACLE_GITHUB_TOKEN` kullanılır |
 | `cacheTtl` | `86400` | Kabul edilir ama bu sürümde kullanılmaz; önbellek 24 saat sonra geçersiz olur |
 | `weights` | yukarıda | Metrik bazında ağırlık (`security`, `maintainer`, `activity`, `popularity`, `funding`, `license`; her biri 0-1). Yalnız `scan`, `check`, `compare` ve `fix` komutları okur |
 | `concurrency` | `6` | Eşzamanlı ağ isteği üst sınırı (1-20). Yalnız `scan`, `check`, `compare` ve `fix` komutları okur |
@@ -374,7 +374,7 @@ console.log(result.isZombie);   // false
 Test dosyaları ve test sayıları:
 
 ```
-10 test dosyası | 144 test | %100 başarılı
+12 test dosyası | 157 test | %100 başarılı
 
   trust-score.test.ts     34 test   Puanlama motoru, metrikler, kenar durumlar
   zombie-detector.test.ts 10 test   Zombi tespit mantığı
@@ -386,6 +386,8 @@ Test dosyaları ve test sayıları:
   logger.test.ts          17 test   Logger yardımcı aracı
   rate-limiter.test.ts    6 test    Rate limiter
   schema.test.ts          8 test    Zod şema doğrulama
+  config.test.ts          9 test    Ayar yükleme, $AD token başvurusu
+  weights-single-source.test.ts 4 test   CLI ve motor aynı varsayılan ağırlıkla
 ```
 
 ```bash
@@ -395,7 +397,7 @@ npm run lint      # TypeScript tip kontrolü
 
 ## Değişiklik Günlüğü
 
-v1.3.0 ve v1.4.0 için [CHANGELOG.md](CHANGELOG.md) dosyasına bakın.
+v1.3.0 ve sonrası için [CHANGELOG.md](CHANGELOG.md) dosyasına bakın.
 
 ### v1.2.0 (2026-02-22)
 

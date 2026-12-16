@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.1] - Unreleased
+
+### Fixed
+- **One set of default weights everywhere.** The CLI commands `scan`, `check`, `compare` and `fix` now start from the same default weights as the MCP server, the programmatic API, the `badge` command and the GitHub Action (Security 25%, Maintainer 25%, Activity 20%, Popularity 15%, Funding 10%, License 5%). Before this, the CLI started from Security 30%, Maintainer 20%, Activity 15%, Popularity 15%, Funding 10%, License 10%, so the same package could score a few points apart on the two paths.
+- **`"githubToken": "$GITHUB_TOKEN"` now works.** A `githubToken` value written as `$NAME` or `${NAME}`, as in `.dep-oraclerc.example`, is read from that environment variable. Before this, the text itself was sent to GitHub as the token and the environment variable was not used. If the variable is not set or is empty, dep-oracle falls back to `GITHUB_TOKEN`, then `DEP_ORACLE_GITHUB_TOKEN`, as before. Any other value is used as written.
+
+### Upgrade notes
+- No `weights` key in `.dep-oraclerc.json`: CLI scores may move by a few points. Nothing to change.
+- Only some `weights` keys set: the keys you left out now take the new defaults, so the six weights may no longer add up to 1.0. dep-oracle then stops with `Trust score weights must sum to 1.0, got <total>`. Set all six keys, or adjust the ones you set, so they add up to 1.0 again.
+
 ## [1.4.0] - 2026-03-14
 
 ### Added
