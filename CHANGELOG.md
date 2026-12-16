@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.4.1] - Unreleased
+## [1.4.1] - 2026-12-16
 
 ### Fixed
 - **One set of default weights everywhere.** The CLI commands `scan`, `check`, `compare` and `fix` now start from the same default weights as the MCP server, the programmatic API, the `badge` command and the GitHub Action (Security 25%, Maintainer 25%, Activity 20%, Popularity 15%, Funding 10%, License 5%). Before this, the CLI started from Security 30%, Maintainer 20%, Activity 15%, Popularity 15%, Funding 10%, License 10%, so the same package could score a few points apart on the two paths.
