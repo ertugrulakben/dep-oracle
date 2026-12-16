@@ -20,7 +20,7 @@
     <a href="#comparison">Comparison</a>
   </p>
   <p align="center">
-    <strong>English</strong> | <a href="README.tr.md">Turkce</a>
+    <strong>English</strong> | <a href="README.tr.md">Türkçe</a>
   </p>
 </p>
 
@@ -28,21 +28,21 @@
 
 > **Your dependencies have dependencies. Who's watching them?**
 
-**dep-oracle** is a predictive dependency security engine that calculates **Trust Scores** (0-100) for every package in your dependency tree. It detects zombie dependencies, measures blast radius, catches typosquatting attempts, and predicts future risks — before they become vulnerabilities.
+**dep-oracle** is a predictive dependency security engine that calculates **Trust Scores** (0-100) for every direct dependency of your project. It detects zombie dependencies, measures blast radius, catches typosquatting attempts, and predicts future risks before they become vulnerabilities.
 
 **Claude Code Security** scans YOUR code. **dep-oracle** scans everything your code **depends on**.
 
 ## Why?
 
 - Supply chain attacks increased **742% since 2019** ([Sonatype 2024 Report](https://www.sonatype.com/state-of-the-software-supply-chain/introduction))
-- The average npm project pulls in **hundreds of transitive dependencies** — any one could be compromised
-- `npm audit` only catches **known** CVEs — dep-oracle **predicts** future risks
+- The average npm project pulls in **hundreds of transitive dependencies**, and any one could be compromised
+- `npm audit` only catches **known** CVEs; dep-oracle **predicts** future risks
 - You audit your code. But do you audit your **trust**?
 
 ## Quick Start
 
 ```bash
-# Zero install — just run it
+# Zero install, just run it
 npx dep-oracle
 
 # Or install globally
@@ -62,10 +62,10 @@ dep-oracle check express
 | **Blast Radius** | Shows how many files are affected if a dependency is compromised |
 | **Typosquat Detection** | 1,847+ known packages + live npm registry lookup to catch suspicious names |
 | **Trend Prediction** | 3-month risk projection based on download/commit/release trends |
-| **Migration Advisor** | 131 package mappings with 192 safer alternatives for risky dependencies |
+| **Migration Advisor** | 158 package mappings with 223 safer alternatives for risky dependencies |
 | **Offline Mode** | Works from cache without internet (`--offline`) |
-| **MCP Server** | Native Claude Code integration — ask about your dependencies in natural language |
-| **Multi-Format Output** | Terminal (colored tree), HTML, JSON, and SARIF |
+| **MCP Server** | Native Claude Code integration: ask about your dependencies in natural language |
+| **Multi-Format Output** | Terminal (colored table) and JSON. HTML and SARIF are not available in this version |
 | **GitHub Action** | Automate trust checks in your CI/CD pipeline |
 
 ## Usage
@@ -76,8 +76,8 @@ dep-oracle scan
 
 # Scan with specific output format
 dep-oracle scan --format json
-dep-oracle scan --format html
-dep-oracle scan --format sarif
+dep-oracle scan --format html    # not available in this version (prints the table)
+dep-oracle scan --format sarif   # not available in this version (prints the table)
 
 # Check a single package
 dep-oracle check lodash
@@ -87,10 +87,10 @@ dep-oracle check express@4.18.2
 dep-oracle scan --offline
 
 # Set minimum score threshold (exit code 1 if below)
-dep-oracle scan --threshold 60
+dep-oracle scan --min-score 60
 
 # Ignore specific packages
-dep-oracle scan --ignore deprecated-but-needed,legacy-pkg
+dep-oracle scan --ignore deprecated-but-needed,legacy-pkg   # not available in this version; use "ignore" in .dep-oraclerc.json
 
 # Verbose logging
 dep-oracle scan --verbose
@@ -135,17 +135,19 @@ Each package is scored 0-100 based on six weighted metrics:
 | Metric | Weight | What It Measures |
 |--------|--------|------------------|
 | Security History | 25% | CVE count with diminishing penalty, average patch time, fast-patch bonus |
-| Maintainer Health | 25% | Active maintainers (bus factor), issue response time, PR merge speed |
-| Activity | 20% | Commit frequency trend, release cadence, last publish recency |
-| Popularity | 15% | Weekly downloads, dependent count, GitHub stars |
+| Maintainer Health | 25% | Contributor count (bus factor), commits in the last 30 days |
+| Activity | 20% | Last publish recency, commits in the last 30 days |
+| Popularity | 15% | Weekly downloads |
 | Funding | 10% | GitHub Sponsors, OpenCollective, corporate backing |
 | License | 5% | MIT/Apache = safe, GPL = risk, Unknown = red flag |
+
+These weights apply to the MCP server, the programmatic API, the `badge` command and the GitHub Action. The CLI commands `scan`, `check`, `compare` and `fix` currently start from a different default set (Security 30%, Maintainer 20%, Activity 15%, Popularity 15%, Funding 10%, License 10%), so the same package can score a few points apart on the two paths.
 
 **Score Ranges:** 80-100 Safe | 50-79 Warning | 0-49 Critical
 
 ### Security Scoring
 
-The security metric uses a **diminishing penalty** model — the first vulnerability has the highest impact, and each additional one has progressively less effect:
+The security metric uses a **diminishing penalty** model: the first vulnerability has the highest impact, and each additional one has progressively less effect:
 
 | Vulnerabilities | Security Score |
 |-----------------|---------------|
@@ -160,7 +162,7 @@ Packages that patch vulnerabilities quickly (within 7 days) receive a **+10 bonu
 
 ### Graceful Degradation
 
-If an API is unreachable (GitHub down, no internet, rate limited), dep-oracle doesn't crash. The missing metric weight is redistributed across available metrics. If 3+ metrics are unavailable, a reliability warning is shown.
+If an API is unreachable (GitHub down, no internet, rate limited), dep-oracle doesn't crash. The missing metric weight is redistributed across available metrics. If 2+ metrics are unavailable, a reliability warning is shown.
 
 ### Blast Radius Methodology
 
@@ -174,11 +176,11 @@ The blast radius metric counts how many of your source files directly import a g
 **Current limitations:**
 - Only scans JavaScript/TypeScript import patterns
 - Python `import` statements are not yet analyzed (blast radius returns 0 for Python-only projects)
-- Does not trace re-exports or barrel files — counts direct imports only
+- Does not trace re-exports or barrel files; counts direct imports only
 
 ### Weight Rationale
 
-Weights are based on the principle that **security vulnerabilities and maintainer abandonment** are the strongest predictors of supply chain risk, followed by development activity signals. Weights are fully configurable via `.dep-oraclerc.json` — enterprise teams can adjust to match their specific risk tolerance.
+Weights are based on the principle that **security vulnerabilities and maintainer abandonment** are the strongest predictors of supply chain risk, followed by development activity signals. In the CLI commands `scan`, `check`, `compare` and `fix`, weights can be overridden with the `weights` key in `.dep-oraclerc.json`, so teams can adjust them to their own risk tolerance. The MCP server, API, `badge` command and Action use the fixed defaults.
 
 When data is unavailable for a metric, the score is pulled toward the midpoint (50) proportionally to the fraction of missing weight, preventing artificial inflation from missing data.
 
@@ -186,9 +188,9 @@ When data is unavailable for a metric, the score is pulled toward the midpoint (
 
 dep-oracle uses a multi-layer approach to catch typosquatting:
 
-1. **Static registry** — 1,847+ known popular package names across 40+ categories (React, Vue, Angular, Express, testing, CLI tools, etc.)
-2. **Dynamic npm lookup** — Fetches the top 5,000 most-downloaded packages from npm and caches them for 7 days
-3. **Pattern matching** — Levenshtein distance, prefix/suffix manipulation, character swap, missing/extra letter detection
+1. **Static registry**: 1,847+ known popular package names across 40+ categories (React, Vue, Angular, Express, testing, CLI tools, etc.)
+2. **Dynamic npm lookup**: Fetches the top 5,000 most-downloaded packages from npm and caches them for 7 days
+3. **Pattern matching**: Levenshtein distance, prefix/suffix manipulation, character swap, missing/extra letter detection
 
 ```bash
 dep-oracle check expresss    # Catches: similar to "express" (distance: 1)
@@ -198,16 +200,16 @@ dep-oracle check react-js    # Catches: suffix pattern of "react"
 
 ## Migration Advisor
 
-When a package scores low or is flagged as a zombie, dep-oracle suggests safer alternatives from a curated database of **131 package mappings** with **192 alternatives**:
+When a package scores low or is flagged as a zombie, dep-oracle suggests safer alternatives from a curated database of **158 package mappings** with **223 alternatives**:
 
 ```
 moment     → dayjs, date-fns, luxon
 request    → axios, got, node-fetch, undici
-lodash     → lodash-es, radash, just (native alternatives)
-express    → fastify, koa, hono
-gulp       → esbuild, tsup, vite
-mocha      → vitest, jest, node:test
-...and 125 more
+lodash     → es-toolkit, ramda, radash
+express    → hono, fastify, elysia
+gulp       → npm scripts, vite
+mocha      → vitest, jest
+...and 152 more
 ```
 
 Each suggestion includes difficulty rating (easy/moderate/hard) and migration context.
@@ -217,7 +219,7 @@ Each suggestion includes difficulty rating (easy/moderate/hard) and migration co
 dep-oracle is listed on the official **[MCP Registry](https://modelcontextprotocol.io/registry)** and works as an MCP server for Claude Code:
 
 ```json
-// .claude/settings.json
+// .mcp.json (project root)
 {
   "mcpServers": {
     "dep-oracle": {
@@ -262,6 +264,7 @@ jobs:
         with:
           node-version: '20'
       - name: Run dep-oracle
+        # --format sarif is not available in this version (prints the table)
         run: npx dep-oracle scan --format sarif --min-score 60
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -273,12 +276,7 @@ Create `.dep-oraclerc.json` in your project root:
 
 ```json
 {
-  "threshold": 60,
-  "ignore": ["known-risky-but-needed"],
-  "format": "terminal",
-  "offline": false,
-  "githubToken": "$GITHUB_TOKEN",
-  "cacheTtl": 86400
+  "ignore": ["known-risky-but-needed"]
 }
 ```
 
@@ -287,7 +285,6 @@ Or add to `package.json`:
 ```json
 {
   "dep-oracle": {
-    "threshold": 60,
     "ignore": []
   }
 }
@@ -297,12 +294,14 @@ Or add to `package.json`:
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `threshold` | `60` | Minimum trust score. Packages below trigger warnings and non-zero exit |
+| `threshold` | - | Not a config key in this version. Use `--min-score <n>` on the command line (default `50`). Packages below it trigger warnings and non-zero exit |
 | `ignore` | `[]` | Packages to skip during scanning |
-| `format` | `"terminal"` | Output format: `terminal`, `json`, `html`, `sarif` |
-| `offline` | `false` | Use only cached data, skip all API calls |
-| `githubToken` | `null` | GitHub token for higher API rate limits (5000/hr vs 60/hr) |
-| `cacheTtl` | `86400` | Cache TTL in seconds (default: 24 hours) |
+| `format` | - | Not a config key in this version. Use `--format json` or `--json` on the command line |
+| `offline` | `false` | Not read from the config file in this version (the command line value wins). Use `--offline` |
+| `githubToken` | `null` | GitHub token for higher API rate limits (5000/hr vs 60/hr). If not set, `GITHUB_TOKEN` or `DEP_ORACLE_GITHUB_TOKEN` from the environment is used |
+| `cacheTtl` | `86400` | Accepted but not used in this version; cached data expires after 24 hours |
+| `weights` | see above | Per-metric weight overrides (`security`, `maintainer`, `activity`, `popularity`, `funding`, `license`; each 0-1). Read by `scan`, `check`, `compare` and `fix` only |
+| `concurrency` | `6` | Maximum concurrent network requests (1-20). Read by `scan`, `check`, `compare` and `fix` only |
 
 ## Supported Package Managers
 
@@ -325,7 +324,7 @@ Or add to `package.json`:
 | Blast radius | No | Partial | No | No | **Yes** |
 | Typosquat detection | No | No | Yes | No | **Yes** |
 | Trend prediction | No | No | No | No | **Yes** |
-| Migration advisor | No | Partial | No | Partial | **Yes (131 pkgs)** |
+| Migration advisor | No | Partial | No | Partial | **Yes (158 pkgs)** |
 | MCP integration | No | No | No | No | **Yes** |
 | Zero install (npx) | Yes | No | No | No | **Yes** |
 | Free & open source | Yes | Yes | Freemium | Freemium | **Yes** |
@@ -338,7 +337,7 @@ Or add to `package.json`:
 import { scan, checkPackage } from 'dep-oracle';
 
 // Scan a project
-const report = await scan({ dir: './my-project', format: 'json' });
+const report = await scan({ dir: './my-project' });
 
 // Check a single package
 const result = await checkPackage('express');
@@ -348,7 +347,7 @@ console.log(result.isZombie);   // false
 
 ## Test Suite
 
-dep-oracle has comprehensive test coverage:
+Test files and test counts:
 
 ```
 10 test files | 144 tests | 100% passing
@@ -372,6 +371,8 @@ npm run lint      # TypeScript type checking
 
 ## Changelog
 
+For v1.3.0 and v1.4.0, see [CHANGELOG.md](CHANGELOG.md).
+
 ### v1.2.0 (2026-02-22)
 
 - **Security**: Path traversal protection in MCP tools (validated dir/output paths)
@@ -379,7 +380,7 @@ npm run lint      # TypeScript type checking
 - **Security**: HTML reporter metric values escaped (XSS defense-in-depth)
 - **Security**: GitHub username/repo validation in URL parser
 - **Security**: GitHub Sponsors username validation in funding collector
-- **Feature**: Programmatic API — `import { scan, checkPackage } from 'dep-oracle'`
+- **Feature**: Programmatic API (`import { scan, checkPackage } from 'dep-oracle'`)
 - **Feature**: 3 new MCP tools: `dep_oracle_typosquat_check`, `dep_oracle_compare`, `dep_oracle_report` (8 total)
 - **Feature**: GitHub Action now builds correctly (self-contained bundle)
 - **Fix**: Collector timeout (30s) prevents hanging on slow APIs
@@ -438,4 +439,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, coding standards, 
 
 ## License
 
-[MIT](LICENSE) — [Ertugrul Akben](https://ertugrulakben.com)
+[MIT](LICENSE) - [Ertugrul Akben](https://ertugrulakben.com)

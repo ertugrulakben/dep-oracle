@@ -28,7 +28,7 @@
 
 > **Bağımlılıklarının bağımlılıkları var. Kim kontrol ediyor?**
 
-**dep-oracle**, bağımlılık ağacındaki her paket için **Güven Skoru** (0-100) hesaplayan prediktif bir bağımlılık güvenlik motorudur. Zombi bağımlılıkları tespit eder, patlama yarıçapını ölçer, typosquatting girişimlerini yakalar ve gelecekteki riskleri — daha güvenlik açığına dönüşmeden — önceden tahmin eder.
+**dep-oracle**, projenizdeki her doğrudan bağımlılık için **Güven Skoru** (0-100) hesaplayan prediktif bir bağımlılık güvenlik motorudur. Zombi bağımlılıkları tespit eder, patlama yarıçapını ölçer, typosquatting girişimlerini yakalar ve gelecekteki riskleri, daha güvenlik açığına dönüşmeden önceden tahmin eder.
 
 **Claude Code Security** sizin kodunuzu tarar. **dep-oracle** ise kodunuzun **bağımlı olduğu her şeyi** tarar.
 
@@ -37,16 +37,16 @@
 Tedarik zinciri saldırıları (supply chain attacks) her yıl daha büyük bir tehdit haline geliyor:
 
 - Tedarik zinciri saldırıları **2019'dan bu yana %742 arttı** ([Sonatype 2024 Raporu](https://www.sonatype.com/state-of-the-software-supply-chain/introduction))
-- Ortalama bir npm projesi **yüzlerce geçişli (transitive) bağımlılık** çekiyor — herhangi biri ele geçirilebilir
-- `npm audit` yalnızca **bilinen** CVE'leri yakalayabiliyor — dep-oracle gelecekteki riskleri **tahmin ediyor**
+- Ortalama bir npm projesi **yüzlerce geçişli (transitive) bağımlılık** çekiyor; herhangi biri ele geçirilebilir
+- `npm audit` yalnızca **bilinen** CVE'leri yakalayabiliyor; dep-oracle gelecekteki riskleri **tahmin ediyor**
 - Kendi kodunuzu denetliyorsunuz. Peki bağımlılık zincirinizi de denetliyor musunuz?
 
-Türkiye'deki yazılım ekosistemi hızla büyüyor. Startup'lardan kurumsallara, e-ticaret projelerinden fintech uygulamalarına kadar her yerde npm, pip ve yarn paketleri kullanılıyor. Ancak `node_modules` klasörünün içinde ne olduğunu kaç kişi gerçekten biliyor? Bir paket maintainer'ı hesabını bırakırsa, bir bağımlılık yıllardır güncellenmiyorsa ya da ismini popüler bir paketten değiştirip kötü amaçlı kod enjekte eden biri varsa — dep-oracle tam da bu noktalarda devreye giriyor.
+Türkiye'deki yazılım ekosistemi hızla büyüyor. Startup'lardan kurumsallara, e-ticaret projelerinden fintech uygulamalarına kadar her yerde npm, pip ve yarn paketleri kullanılıyor. Ancak `node_modules` klasörünün içinde ne olduğunu kaç kişi gerçekten biliyor? Bir paket maintainer'ı hesabını bırakırsa, bir bağımlılık yıllardır güncellenmiyorsa ya da ismini popüler bir paketten değiştirip kötü amaçlı kod enjekte eden biri varsa, dep-oracle tam da bu noktalarda devreye giriyor.
 
 ## Hızlı Başlangıç
 
 ```bash
-# Kurulum gerektirmez — doğrudan çalıştırın
+# Kurulum gerektirmez, doğrudan çalıştırın
 npx dep-oracle
 
 # Ya da global olarak yükleyin
@@ -66,10 +66,10 @@ dep-oracle check express
 | **Patlama Yarıçapı** | Bir bağımlılık ele geçirilirse kaç dosyanın etkileneceğini gösterir |
 | **Typosquat Tespiti** | 1.847+ bilinen paket + canlı npm registry sorgusu ile şüpheli isimleri yakalar |
 | **Trend Tahmini** | İndirme/commit/release trendlerine dayalı 3 aylık risk projeksiyonu |
-| **Göç Danışmanı** | 131 paket eşleşmesi ve 192 daha güvenli alternatif önerisi |
+| **Göç Danışmanı** | 158 paket eşleşmesi ve 223 daha güvenli alternatif önerisi |
 | **Çevrimdışı Mod** | İnternet olmadan önbellekten çalışır (`--offline`) |
 | **MCP Sunucusu** | Claude Code ile doğal dilde bağımlılık sorgulama |
-| **Çoklu Format** | Terminal (renkli ağaç), HTML, JSON ve SARIF çıktısı |
+| **Çoklu Format** | Terminal (renkli tablo) ve JSON çıktısı. HTML ve SARIF bu sürümde yok |
 | **GitHub Action** | CI/CD pipeline'ında otomatik güven kontrolü |
 
 ## Kullanım
@@ -80,8 +80,8 @@ dep-oracle scan
 
 # Farklı formatlarda çıktı al
 dep-oracle scan --format json
-dep-oracle scan --format html
-dep-oracle scan --format sarif
+dep-oracle scan --format html    # bu sürümde yok (tabloyu basar)
+dep-oracle scan --format sarif   # bu sürümde yok (tabloyu basar)
 
 # Tek bir paketi kontrol et
 dep-oracle check lodash
@@ -91,10 +91,10 @@ dep-oracle check express@4.18.2
 dep-oracle scan --offline
 
 # Minimum skor eşiği belirle (altındaysa çıkış kodu 1)
-dep-oracle scan --threshold 60
+dep-oracle scan --min-score 60
 
 # Belirli paketleri yoksay
-dep-oracle scan --ignore deprecated-but-needed,legacy-pkg
+dep-oracle scan --ignore deprecated-but-needed,legacy-pkg   # bu sürümde yok; .dep-oraclerc.json içindeki "ignore" listesini kullanın
 
 # Ayrıntılı loglama
 dep-oracle scan --verbose
@@ -139,17 +139,19 @@ Her paket, altı ağırlıklı metriğe göre 0-100 arası puanlanır:
 | Metrik | Ağırlık | Neyi Ölçer |
 |--------|---------|------------|
 | Güvenlik Geçmişi | %25 | CVE sayısı (azalan ceza modeli), ortalama yama süresi, hızlı yama bonusu |
-| Maintainer Sağlığı | %25 | Aktif maintainer sayısı (bus factor), issue yanıt süresi, PR merge hızı |
-| Aktivite | %20 | Commit frekans trendi, sürüm kadansı, son yayınlama tarihi |
-| Popülarite | %15 | Haftalık indirme, bağımlı paket sayısı, GitHub yıldızları |
+| Maintainer Sağlığı | %25 | Katkıcı sayısı (bus factor), son 30 gündeki commit sayısı |
+| Aktivite | %20 | Son yayınlama tarihi, son 30 gündeki commit sayısı |
+| Popülarite | %15 | Haftalık indirme |
 | Fonlama | %10 | GitHub Sponsors, OpenCollective, kurumsal destek |
 | Lisans | %5 | MIT/Apache = güvenli, GPL = risk, Bilinmeyen = kırmızı bayrak |
+
+Bu ağırlıklar MCP sunucusu, programatik API, `badge` komutu ve GitHub Action için geçerlidir. CLI'daki `scan`, `check`, `compare` ve `fix` komutları şu anda farklı bir varsayılan setle başlar (Güvenlik %30, Maintainer %20, Aktivite %15, Popülarite %15, Fonlama %10, Lisans %10); bu yüzden aynı paket iki yolda birkaç puan farklı çıkabilir.
 
 **Skor Aralıkları:** 80-100 Güvenli | 50-79 Uyarı | 0-49 Kritik
 
 ### Güvenlik Puanlaması
 
-Güvenlik metriği **azalan ceza** modeli kullanır — ilk güvenlik açığı en yüksek etkiye sahiptir, sonrakiler giderek azalan etkiye sahip olur:
+Güvenlik metriği **azalan ceza** modeli kullanır: ilk güvenlik açığı en yüksek etkiye sahiptir, sonrakiler giderek azalan etkiye sahip olur:
 
 | Güvenlik Açığı Sayısı | Güvenlik Puanı |
 |-----------------------|----------------|
@@ -169,15 +171,15 @@ Güvenlik açıklarını hızlıca yamayan paketler (7 gün içinde) **+10 bonus
 - Güvenlik Geçmişi: Bilinen CVE'ler az, yamalar hızlı → 85 puan (x0.25 = 21.25)
 - Maintainer Sağlığı: Aktif maintainer'lar var ama sınırlı → 70 puan (x0.25 = 17.5)
 - Aktivite: Son sürüm yakın tarihli → 80 puan (x0.20 = 16)
-- Popülarite: Milyonlarca haftalık indirme → 95 puan (x0.15 = 14.25)
-- Fonlama: OpenCollective desteği var → 60 puan (x0.10 = 6)
+- Popülarite: Milyonlarca haftalık indirme → 90 puan (x0.15 = 13.5)
+- Fonlama: OpenCollective desteği var → 70 puan (x0.10 = 7)
 - Lisans: MIT → 100 puan (x0.05 = 5)
 
-**Toplam: 80/100 — Güvenli**
+**Toplam: 80/100, Güvenli**
 
 ### Zarif Bozulma (Graceful Degradation)
 
-Bir API erişilemediyse (GitHub kapalı, internet yok, rate limit), dep-oracle çökmez. Eksik metrik ağırlığı diğer mevcut metriklere dağılır. 3+ metrik kullanılamaz durumda ise güvenilirlik uyarısı gösterilir.
+Bir API erişilemediyse (GitHub kapalı, internet yok, rate limit), dep-oracle çökmez. Eksik metrik ağırlığı diğer mevcut metriklere dağılır. 2+ metrik kullanılamaz durumda ise güvenilirlik uyarısı gösterilir.
 
 ### Patlama Yarıçapı Metodolojisi
 
@@ -191,11 +193,11 @@ Patlama yarıçapı metriği, kaynak dosyalarınızdan kaçının belirli bir ba
 **Mevcut limitasyonlar:**
 - Yalnızca JavaScript/TypeScript import kalıplarını tarar
 - Python `import` deyimleri henüz analiz edilmiyor (salt Python projelerinde patlama yarıçapı 0 döner)
-- Re-export veya barrel dosyalarını izlemez — yalnızca doğrudan import'ları sayar
+- Re-export veya barrel dosyalarını izlemez; yalnızca doğrudan import'ları sayar
 
 ### Ağırlık Gerekçesi
 
-Ağırlıklar, **güvenlik açıkları ve maintainer terk etmesinin** tedarik zinciri riskinin en güçlü göstergeleri olduğu ilkesine dayanır. Ağırlıklar `.dep-oraclerc.json` ile tamamen yapılandırılabilir — kurumsal ekipler kendi risk toleranslarına göre ayarlayabilir.
+Ağırlıklar, **güvenlik açıkları ve maintainer terk etmesinin** tedarik zinciri riskinin en güçlü göstergeleri olduğu ilkesine dayanır. CLI'daki `scan`, `check`, `compare` ve `fix` komutlarında ağırlıklar `.dep-oraclerc.json` içindeki `weights` anahtarıyla değiştirilebilir; ekipler kendi risk toleranslarına göre ayarlayabilir. MCP sunucusu, API, `badge` komutu ve Action sabit varsayılanları kullanır.
 
 Bir metrik için veri mevcut olmadığında, skor eksik ağırlık oranında orta noktaya (50) doğru çekilir ve eksik veriden kaynaklanan yapay şişirme önlenir.
 
@@ -203,9 +205,9 @@ Bir metrik için veri mevcut olmadığında, skor eksik ağırlık oranında ort
 
 dep-oracle, typosquatting'i yakalamak için çok katmanlı bir yaklaşım kullanır:
 
-1. **Statik kayıt** — 40+ kategoride 1.847+ bilinen popüler paket adı (React, Vue, Angular, Express, test araçları, CLI araçları vb.)
-2. **Dinamik npm sorgusu** — npm'den en çok indirilen 5.000 paketi çeker ve 7 gün boyunca önbelleğine alır
-3. **Örüntü eşleştirme** — Levenshtein mesafesi, önek/sonek manipülasyonu, karakter değişimi, eksik/fazla harf tespiti
+1. **Statik kayıt**: 40+ kategoride 1.847+ bilinen popüler paket adı (React, Vue, Angular, Express, test araçları, CLI araçları vb.)
+2. **Dinamik npm sorgusu**: npm'den en çok indirilen 5.000 paketi çeker ve 7 gün boyunca önbelleğine alır
+3. **Örüntü eşleştirme**: Levenshtein mesafesi, önek/sonek manipülasyonu, karakter değişimi, eksik/fazla harf tespiti
 
 ```bash
 dep-oracle check expresss    # Yakalar: "express"e benzer (mesafe: 1)
@@ -215,16 +217,16 @@ dep-oracle check react-js    # Yakalar: "react" sonek örüntüsü
 
 ## Göç Danışmanı
 
-Bir paket düşük skor aldığında veya zombi olarak işaretlendiğinde, dep-oracle **131 paket eşleşmesi** ve **192 alternatif** içeren küratörlü bir veritabanından daha güvenli seçenekler önerir:
+Bir paket düşük skor aldığında veya zombi olarak işaretlendiğinde, dep-oracle **158 paket eşleşmesi** ve **223 alternatif** içeren küratörlü bir veritabanından daha güvenli seçenekler önerir:
 
 ```
 moment     → dayjs, date-fns, luxon
 request    → axios, got, node-fetch, undici
-lodash     → lodash-es, radash, just (native alternatifler)
-express    → fastify, koa, hono
-gulp       → esbuild, tsup, vite
-mocha      → vitest, jest, node:test
-...ve 125 paket daha
+lodash     → es-toolkit, ramda, radash
+express    → hono, fastify, elysia
+gulp       → npm scripts, vite
+mocha      → vitest, jest
+...ve 152 paket daha
 ```
 
 Her öneri zorluk derecesi (kolay/orta/zor) ve göç bağlamı içerir.
@@ -234,7 +236,7 @@ Her öneri zorluk derecesi (kolay/orta/zor) ve göç bağlamı içerir.
 dep-oracle, resmi **[MCP Registry](https://modelcontextprotocol.io/registry)**'de kayıtlıdır ve Claude Code için bir MCP sunucusu olarak çalışır:
 
 ```json
-// .claude/settings.json
+// .mcp.json (proje kökü)
 {
   "mcpServers": {
     "dep-oracle": {
@@ -262,9 +264,9 @@ Ayarladıktan sonra Claude Code içinde doğrudan sorabilirsiniz:
 | `dep_oracle_blast_radius` | Paket etki analizi |
 | `dep_oracle_zombies` | Tüm zombi bağımlılıkları listele |
 | `dep_oracle_suggest_migration` | Alternatif paket önerileri |
-| `dep_oracle_typosquat_check` | Paket adi typosquat risk kontrolu |
-| `dep_oracle_compare` | Iki paketi yan yana karsilastir |
-| `dep_oracle_report` | JSON rapor olustur, opsiyonel dosyaya yaz |
+| `dep_oracle_typosquat_check` | Paket adı typosquat risk kontrolü |
+| `dep_oracle_compare` | İki paketi yan yana karşılaştır |
+| `dep_oracle_report` | JSON rapor oluştur, opsiyonel dosyaya yaz |
 
 ## GitHub Action
 
@@ -281,6 +283,7 @@ jobs:
         with:
           node-version: '20'
       - name: dep-oracle Tarama
+        # --format sarif bu sürümde yok (tabloyu basar)
         run: npx dep-oracle scan --format sarif --min-score 60
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -289,7 +292,7 @@ jobs:
 Bu konfigürasyonla:
 - Her PR'da otomatik bağımlılık taraması yapılır
 - Güven skoru 60'ın altındaki paketler için uyarı verilir
-- SARIF formatında çıktı üretilir ve GitHub Security sekmesinde görüntülenir
+- SARIF çıktısı bu sürümde üretilmez (`--format sarif` tabloyu basar), bu yüzden GitHub Security sekmesinde sonuç görünmez
 
 ## Konfigürasyon
 
@@ -297,12 +300,7 @@ Proje kökünde `.dep-oraclerc.json` dosyası oluşturun:
 
 ```json
 {
-  "threshold": 60,
-  "ignore": ["bilinen-riskli-ama-gerekli"],
-  "format": "terminal",
-  "offline": false,
-  "githubToken": "$GITHUB_TOKEN",
-  "cacheTtl": 86400
+  "ignore": ["bilinen-riskli-ama-gerekli"]
 }
 ```
 
@@ -311,7 +309,6 @@ Ya da `package.json` içinde tanımlayabilirsiniz:
 ```json
 {
   "dep-oracle": {
-    "threshold": 60,
     "ignore": []
   }
 }
@@ -321,12 +318,14 @@ Ya da `package.json` içinde tanımlayabilirsiniz:
 
 | Seçenek | Varsayılan | Açıklama |
 |---------|-----------|----------|
-| `threshold` | `60` | Minimum güven skoru eşiği. Altındaki paketler uyarı verir ve sıfır olmayan çıkış kodu döndürür |
+| `threshold` | - | Bu sürümde konfigürasyon anahtarı değil. Komut satırında `--min-score <n>` kullanın (varsayılan `50`). Altındaki paketler uyarı verir ve sıfır olmayan çıkış kodu döndürür |
 | `ignore` | `[]` | Tarama dışında tutulacak paket listesi |
-| `format` | `"terminal"` | Çıktı formatı: `terminal`, `json`, `html`, `sarif` |
-| `offline` | `false` | Çevrimdışı mod. Yalnızca önbellek kullanılır, API çağrısı yapılmaz |
-| `githubToken` | `null` | GitHub API rate limit'i artırmak için token (5000/saat vs 60/saat) |
-| `cacheTtl` | `86400` | Önbellek geçerlilik süresi (saniye cinsinden, varsayılan: 24 saat) |
+| `format` | - | Bu sürümde konfigürasyon anahtarı değil. Komut satırında `--format json` ya da `--json` kullanın |
+| `offline` | `false` | Bu sürümde konfigürasyon dosyasından okunmaz (komut satırındaki değer geçerli olur). `--offline` kullanın |
+| `githubToken` | `null` | GitHub API rate limit'i artırmak için token (5000/saat vs 60/saat). Tanımlı değilse ortamdaki `GITHUB_TOKEN` ya da `DEP_ORACLE_GITHUB_TOKEN` kullanılır |
+| `cacheTtl` | `86400` | Kabul edilir ama bu sürümde kullanılmaz; önbellek 24 saat sonra geçersiz olur |
+| `weights` | yukarıda | Metrik bazında ağırlık (`security`, `maintainer`, `activity`, `popularity`, `funding`, `license`; her biri 0-1). Yalnız `scan`, `check`, `compare` ve `fix` komutları okur |
+| `concurrency` | `6` | Eşzamanlı ağ isteği üst sınırı (1-20). Yalnız `scan`, `check`, `compare` ve `fix` komutları okur |
 
 ## Desteklenen Paket Yöneticileri
 
@@ -349,7 +348,7 @@ Ya da `package.json` içinde tanımlayabilirsiniz:
 | Patlama yarıçapı | Yok | Kısmi | Yok | Yok | **Var** |
 | Typosquat tespiti | Yok | Yok | Var | Yok | **Var** |
 | Trend tahmini | Yok | Yok | Yok | Yok | **Var** |
-| Göç danışmanı | Yok | Kısmi | Yok | Kısmi | **Var (131 paket)** |
+| Göç danışmanı | Yok | Kısmi | Yok | Kısmi | **Var (158 paket)** |
 | MCP entegrasyonu | Yok | Yok | Yok | Yok | **Var** |
 | Sıfır kurulum (npx) | Var | Yok | Yok | Yok | **Var** |
 | Ücretsiz ve açık kaynak | Var | Var | Freemium | Freemium | **Var** |
@@ -362,7 +361,7 @@ Ya da `package.json` içinde tanımlayabilirsiniz:
 import { scan, checkPackage } from 'dep-oracle';
 
 // Projeyi tara
-const report = await scan({ dir: './benim-projem', format: 'json' });
+const report = await scan({ dir: './benim-projem' });
 
 // Tek paket kontrol et
 const result = await checkPackage('express');
@@ -372,7 +371,7 @@ console.log(result.isZombie);   // false
 
 ## Test Suite
 
-dep-oracle kapsamlı test kapsamına sahiptir:
+Test dosyaları ve test sayıları:
 
 ```
 10 test dosyası | 144 test | %100 başarılı
@@ -396,37 +395,39 @@ npm run lint      # TypeScript tip kontrolü
 
 ## Değişiklik Günlüğü
 
+v1.3.0 ve v1.4.0 için [CHANGELOG.md](CHANGELOG.md) dosyasına bakın.
+
 ### v1.2.0 (2026-02-22)
 
-- **Guvenlik**: MCP araclarina path traversal korumasi eklendi
-- **Guvenlik**: Paket adi dogrulama (npm adlandirma kurallari)
-- **Guvenlik**: HTML raporcu metrik degerlerinde XSS korumasi
-- **Guvenlik**: GitHub URL parser'da owner/repo format dogrulamasi
-- **Ozellik**: Programatik API — `import { scan, checkPackage } from 'dep-oracle'`
-- **Ozellik**: 3 yeni MCP araci: `dep_oracle_typosquat_check`, `dep_oracle_compare`, `dep_oracle_report` (toplam 8)
-- **Ozellik**: GitHub Action artik dogru sekilde derleniyor
-- **Duzeltme**: Collector timeout (30s) yavas API'lerde takilmayi onler
-- **Duzeltme**: Trust score agirlik dogrulama, patch bonus mantik duzeltmesi
-- **Duzeltme**: Python parser git URL fragment'larini koruyor
-- **Duzeltme**: Typosquat 2 karakterlik homoglyph ikamelerini yakalıyor
-- **Duzeltme**: `server.json` npm paketine dahil edildi
+- **Güvenlik**: MCP araçlarına path traversal koruması eklendi
+- **Güvenlik**: Paket adı doğrulama (npm adlandırma kuralları)
+- **Güvenlik**: HTML raporcu metrik değerlerinde XSS koruması
+- **Güvenlik**: GitHub URL parser'da owner/repo format doğrulaması
+- **Özellik**: Programatik API (`import { scan, checkPackage } from 'dep-oracle'`)
+- **Özellik**: 3 yeni MCP aracı: `dep_oracle_typosquat_check`, `dep_oracle_compare`, `dep_oracle_report` (toplam 8)
+- **Özellik**: GitHub Action artık doğru şekilde derleniyor
+- **Düzeltme**: Collector timeout (30s) yavaş API'lerde takılmayı önler
+- **Düzeltme**: Trust score ağırlık doğrulama, patch bonus mantık düzeltmesi
+- **Düzeltme**: Python parser git URL fragment'larını koruyor
+- **Düzeltme**: Typosquat 2 karakterlik homoglyph ikamelerini yakalıyor
+- **Düzeltme**: `server.json` npm paketine dahil edildi
 
 ### v1.1.4 (2026-02-22)
 
-- **Package.json Duzeltmesi**: npm'de README yerine literal string gosterilmesine neden olan gecersiz `readme` alani kaldirildi
+- **Package.json Düzeltmesi**: npm'de README yerine literal string gösterilmesine neden olan geçersiz `readme` alanı kaldırıldı
 
 ### v1.1.3 (2026-02-22)
 
-- **npm README Duzeltmesi**: npmjs.com'da artik Ingilizce README gorunuyor (Turkce README npm paketinden haric tutuldu)
+- **npm README Düzeltmesi**: npmjs.com'da artık İngilizce README görünüyor (Türkçe README npm paketinden hariç tutuldu)
 
 ### v1.1.2 (2026-02-22)
 
-- **MCP Registry Linkleri**: Resmi dokumantasyon URL'sine guncellendi
+- **MCP Registry Linkleri**: Resmi dokümantasyon URL'sine güncellendi
 
 ### v1.1.1 (2026-02-22)
 
-- **MCP Registry**: Resmi [MCP Registry](https://modelcontextprotocol.io/registry)'de `io.github.ertugrulakben/dep-oracle` olarak yayinlandi
-- **Dinamik Versiyon**: MCP sunucusu ve SARIF raporcusu artik versiyonu package.json'dan okuyor
+- **MCP Registry**: Resmi [MCP Registry](https://modelcontextprotocol.io/registry)'de `io.github.ertugrulakben/dep-oracle` olarak yayınlandı
+- **Dinamik Versiyon**: MCP sunucusu ve SARIF raporcusu artık versiyonu package.json'dan okuyor
 
 ### v1.1.0 (2026-02-22)
 
@@ -434,7 +435,7 @@ npm run lint      # TypeScript tip kontrolü
 - **Göç Danışmanı**: 131 paket eşleşmesi ve 192 daha güvenli alternatife genişletildi
 - **Güven Skoru Kalibrasyonu**: Azalan güvenlik açığı cezası (ilk CVE en yüksek etki), hızlı yama bonusu (<=7 gün için +10)
 - **Poetry.lock Desteği**: Python projeleri için tam poetry.lock ayrıştırma
-- **Kapsamlı Test Suite**: 10 test dosyası, 144 test — tüm analizörler, parser'lar, önbellek ve yardımcı araçları kapsar
+- **Kapsamlı Test Suite**: 10 test dosyası, 144 test; tüm analizörler, parser'lar, önbellek ve yardımcı araçları kapsar
 - **Türkçe README**: Tam Türkçe dokümantasyon
 - **Dinamik CLI Versiyonu**: Versiyon otomatik olarak package.json'dan senkronize edilir
 
@@ -461,4 +462,4 @@ Her türlü katkı değerlidir: hata bildirimi, dokümantasyon iyileştirmesi, y
 
 ## Lisans
 
-[MIT](LICENSE) — [Ertuğrul Akben](https://ertugrulakben.com)
+[MIT](LICENSE) - [Ertuğrul Akben](https://ertugrulakben.com)
