@@ -44,14 +44,19 @@ interface MetricEntry {
 
 const NA_SCORE = -1;
 
-const DEFAULT_WEIGHTS: Record<keyof TrustMetrics, number> = {
+/**
+ * Single source for the default metric weights. The config schema
+ * (`ConfigSchema.weights`) derives its defaults from this object, so the CLI
+ * commands and the MCP server / API / badge / Action score the same way.
+ */
+export const DEFAULT_WEIGHTS: Readonly<Record<keyof TrustMetrics, number>> = Object.freeze({
   security: 0.25,
   maintainer: 0.25,
   activity: 0.20,
   popularity: 0.15,
   funding: 0.10,
   license: 0.05,
-};
+});
 
 // ---------------------------------------------------------------------------
 // TrustScoreEngine

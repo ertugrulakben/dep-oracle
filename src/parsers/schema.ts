@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_WEIGHTS } from "../analyzers/trust-score.js";
 
 // ---------------------------------------------------------------------------
 // Registry enum
@@ -307,15 +308,15 @@ export const ConfigSchema = z.object({
   /** Packages to exclude from scanning */
   ignore: z.array(z.string()).default([]),
 
-  /** Weight overrides for the trust-score dimensions (must sum to ~1) */
+  /** Weight overrides for the trust-score dimensions (must sum to ~1); defaults come from DEFAULT_WEIGHTS */
   weights: z
     .object({
-      security: z.number().min(0).max(1).default(0.30),
-      maintainer: z.number().min(0).max(1).default(0.20),
-      activity: z.number().min(0).max(1).default(0.15),
-      popularity: z.number().min(0).max(1).default(0.15),
-      funding: z.number().min(0).max(1).default(0.10),
-      license: z.number().min(0).max(1).default(0.10),
+      security: z.number().min(0).max(1).default(DEFAULT_WEIGHTS.security),
+      maintainer: z.number().min(0).max(1).default(DEFAULT_WEIGHTS.maintainer),
+      activity: z.number().min(0).max(1).default(DEFAULT_WEIGHTS.activity),
+      popularity: z.number().min(0).max(1).default(DEFAULT_WEIGHTS.popularity),
+      funding: z.number().min(0).max(1).default(DEFAULT_WEIGHTS.funding),
+      license: z.number().min(0).max(1).default(DEFAULT_WEIGHTS.license),
     })
     .default({}),
 
