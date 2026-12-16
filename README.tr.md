@@ -70,7 +70,7 @@ dep-oracle check express
 | **Çevrimdışı Mod** | İnternet olmadan önbellekten çalışır (`--offline`) |
 | **MCP Sunucusu** | Claude Code ile doğal dilde bağımlılık sorgulama |
 | **Çoklu Format** | Terminal (renkli tablo), JSON, tek dosyalık HTML rapor ve GitHub code scanning için SARIF 2.1.0 |
-| **GitHub Action** | CI/CD pipeline'ında otomatik güven kontrolü |
+| **CI (GitHub Actions)** | Pipeline'da `npx` ile güven kontrolü ve SARIF'in code scanning'e yüklenmesi |
 
 ## Kullanım
 
@@ -157,7 +157,7 @@ Her paket, altı ağırlıklı metriğe göre 0-100 arası puanlanır:
 | Fonlama | %10 | GitHub Sponsors, OpenCollective, kurumsal destek |
 | Lisans | %5 | MIT/Apache = güvenli, GPL = risk, Bilinmeyen = kırmızı bayrak |
 
-Bu ağırlıklar her yerde varsayılandır: CLI komutları, MCP sunucusu, programatik API, `badge` komutu ve GitHub Action.
+Bu ağırlıklar her yerde varsayılandır: CLI komutları, MCP sunucusu, programatik API ve `badge` komutu.
 
 **Skor Aralıkları:** 80-100 Güvenli | 50-79 Uyarı | 0-49 Kritik
 
@@ -280,7 +280,9 @@ Ayarladıktan sonra Claude Code içinde doğrudan sorabilirsiniz:
 | `dep_oracle_compare` | İki paketi yan yana karşılaştır |
 | `dep_oracle_report` | JSON rapor oluştur, opsiyonel dosyaya yaz |
 
-## GitHub Action
+## GitHub Actions (CI)
+
+dep-oracle CI'da CLI ile çalışır. `uses:` ile çağrılacak ayrı bir action yoktur; önceki sürümlerdeki action 1.4.2'de kaldırıldı.
 
 ```yaml
 name: Bağımlılık Güven Kontrolü

@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.4.2] - Unreleased
+
+### Removed
+- **The GitHub Action (`action/action.yml`) is removed.** It could not run: its `main` pointed at a build output that was never committed, and it did not read its `min-score` and `github-token` inputs. Run dep-oracle in CI with `npx dep-oracle scan`, as the "GitHub Actions (CI)" section of the README shows. The npm package no longer ships the `action` folder or its bundle.
+
 ## [1.4.1] - 2026-12-16
 
 ### Fixed

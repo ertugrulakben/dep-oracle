@@ -66,7 +66,7 @@ dep-oracle check express
 | **Offline Mode** | Works from cache without internet (`--offline`) |
 | **MCP Server** | Native Claude Code integration: ask about your dependencies in natural language |
 | **Multi-Format Output** | Terminal (colored table), JSON, a self-contained HTML report and SARIF 2.1.0 for GitHub code scanning |
-| **GitHub Action** | Automate trust checks in your CI/CD pipeline |
+| **CI (GitHub Actions)** | Run trust checks in your pipeline with `npx` and upload SARIF to code scanning |
 
 ## Usage
 
@@ -153,7 +153,7 @@ Each package is scored 0-100 based on six weighted metrics:
 | Funding | 10% | GitHub Sponsors, OpenCollective, corporate backing |
 | License | 5% | MIT/Apache = safe, GPL = risk, Unknown = red flag |
 
-These weights are the defaults everywhere: the CLI commands, the MCP server, the programmatic API, the `badge` command and the GitHub Action.
+These weights are the defaults everywhere: the CLI commands, the MCP server, the programmatic API and the `badge` command.
 
 **Score Ranges:** 80-100 Safe | 50-79 Warning | 0-49 Critical
 
@@ -261,7 +261,9 @@ Then in Claude Code, just ask:
 | `dep_oracle_compare` | Compare two packages side-by-side |
 | `dep_oracle_report` | Generate a JSON report, optionally to file |
 
-## GitHub Action
+## GitHub Actions (CI)
+
+dep-oracle runs in CI through its CLI. There is no separate action to reference with `uses:`; the one in earlier releases was removed in 1.4.2.
 
 ```yaml
 name: Dependency Trust Check

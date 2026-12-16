@@ -48,9 +48,6 @@ dep-oracle/
 │       ├── rate-limiter.ts         # API rate limit handler
 │       ├── logger.ts               # Structured logging
 │       └── graph.ts                # Dependency graph utils
-├── action/
-│   ├── action.yml                  # GitHub Action definition
-│   └── index.ts                    # Action entry point
 ├── test/
 │   └── fixtures/                   # Test manifest files
 ├── package.json
